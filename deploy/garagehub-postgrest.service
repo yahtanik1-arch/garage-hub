@@ -1,7 +1,7 @@
 [Unit]
 Description=GarageHub private PostgreSQL REST interface
 After=postgresql@16-main.service
-Requires=postgresql@16-main.service
+Wants=postgresql@16-main.service
 
 [Service]
 User=garagehub
