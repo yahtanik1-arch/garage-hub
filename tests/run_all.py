@@ -13,6 +13,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 from local_guard import require_local_database
 SUITES = [
+    ("Контроллер KC868-A6: Digest и права доступа", "t_a6.py"),
     ("Российские номера телефона", "t_phone.py"),
     ("Фотографии с сервера без Telegram", "t_local_photos.py"),
     ("Telegram через прокси и загрузка фото", "t_telegram_proxy.py"),

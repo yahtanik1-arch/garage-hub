@@ -26,6 +26,8 @@ def build_app(bot: Optional[Bot] = None, dispatcher: Optional[Dispatcher] = None
     )
     app["bot"] = bot
     routes.add_routes(app)
+    from api.controller import add_routes as add_controller_routes
+    add_controller_routes(app)
     app.router.add_get("/api/photo/{file_id}", photos.photo)
     if dispatcher is not None and TELEGRAM_WEBHOOK_URL:
         validate_config(TELEGRAM_WEBHOOK_URL, TELEGRAM_WEBHOOK_SECRET)

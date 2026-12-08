@@ -127,6 +127,7 @@ async def setup_commands(bot: Bot) -> None:
             await bot.set_my_commands(
                 common_commands + [
                     BotCommand(command="admin", description="Панель управления"),
+                    BotCommand(command="controller", description="Тест контроллера гаража"),
                     BotCommand(command="client", description="Посмотреть глазами клиента"),
                 ],
                 scope=BotCommandScopeChat(chat_id=admin_id),

@@ -8,14 +8,15 @@ import logging
 from aiogram import F, Router
 from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import CallbackQuery, Message, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
 from core import db
 from tgbot import keyboards as kb
 from tgbot import media
 from tgbot import texts as t
 from tgbot.callbacks import Noop
-from core.config import webapp_url
+from core.config import ADMIN_IDS, webapp_url
+import os
 from tgbot.handlers import admin_bookings, admin_objects, booking, owners, search
 from tgbot.keyboards import Btn
 from core.utils import IsAdmin, admin_view, answer_quietly, at_hour, now, reset, set_client_view
@@ -55,7 +56,28 @@ async def show_dashboard(message: Message) -> None:
 
 @router.message(CommandStart())
 async def cmd_start(message: Message, state: FSMContext):
+    if message.text and message.text.split(maxsplit=1)[-1] == "controller":
+        await cmd_controller(message)
+        return
     await show_home(message, message.from_user.id, state, message.from_user.first_name)
+
+
+@router.message(Command("controller"))
+async def cmd_controller(message: Message):
+    from api.controller import allowed_ids
+    if message.from_user.id not in ADMIN_IDS or message.from_user.id not in allowed_ids():
+        await message.answer("У вас нет доступа к тесту контроллера.")
+        return
+    url = os.getenv("A6_PANEL_URL", "").strip()
+    if not url.startswith("https://"):
+        await message.answer("Страница теста контроллера ещё не настроена.")
+        return
+    if message.chat.type != "private":
+        await message.answer("Откройте тест контроллера в личном чате с ботом.")
+        return
+    await message.answer("Откройте панель сайта для проверки дверей, света и импульса замка.",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+            text="Тест ручек · KC868-A6", web_app=WebAppInfo(url=url))]]))
 
 
 @router.message(Command("id"))
