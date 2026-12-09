@@ -23,10 +23,11 @@ class ControllerError(Exception):
 
 
 class A6Controller:
-    def __init__(self, base_url, username, password, *, local=False, transport=None):
+    def __init__(self, base_url, username, password, *, local=False, transport=None, ssh_tunnel=False):
         self.base_url = base_url.rstrip("/")
         self.username, self.password = username, password
         self.local, self.transport = local, transport
+        self.ssh_tunnel = ssh_tunnel
         self._busy = asyncio.Lock()
         self._last_unlock = float("-inf")
 
@@ -36,8 +37,9 @@ class A6Controller:
         try:
             u = urlsplit(self.base_url)
             ip = ipaddress.ip_address(u.hostname)
+            tunnel_endpoint = self.ssh_tunnel and self.base_url == "http://127.0.0.1:18080"
             valid = (u.scheme == "http" and ip.is_private
-                and (self.local or not ip.is_loopback)
+                and (self.local or tunnel_endpoint or not ip.is_loopback)
                 and not ip.is_unspecified and not ip.is_multicast
                 and u.username is None and u.password is None
                 and not u.query and not u.fragment and u.path in ("", "/")

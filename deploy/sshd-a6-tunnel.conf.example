@@ -1,0 +1,21 @@
+# Include this file at the END of /etc/ssh/sshd_config, outside sshd_config.d.
+# Create garagehub-a6-tunnel with shell /usr/sbin/nologin first.
+# AuthorizedKeysFile is root-owned, readable by the tunnel account, and contains PUBLIC keys only.
+Match User garagehub-a6-tunnel
+    AuthenticationMethods publickey
+    PubkeyAuthentication yes
+    PasswordAuthentication no
+    KbdInteractiveAuthentication no
+    AuthorizedKeysFile /etc/ssh/authorized_keys/garagehub-a6-tunnel
+    AllowTcpForwarding remote
+    PermitListen 127.0.0.1:18080
+    PermitOpen none
+    GatewayPorts no
+    AllowStreamLocalForwarding no
+    AllowAgentForwarding no
+    X11Forwarding no
+    PermitTTY no
+    PermitTunnel no
+    MaxSessions 0
+    ForceCommand /usr/sbin/nologin
+Match all

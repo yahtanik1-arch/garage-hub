@@ -137,6 +137,14 @@ class ControllerTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(ControllerError):
                 A6Controller(url, "garage", "test-password").check_config()
 
+    async def test_production_ssh_transport_only_allows_the_reserved_loopback_port(self):
+        A6Controller("http://127.0.0.1:18080", "garage", "test-password", ssh_tunnel=True).check_config()
+        for url, enabled in (("http://127.0.0.1:18080", False),
+                             ("http://127.0.0.1:5432", True), ("http://127.0.0.2:18080", True),
+                             ("http://[::1]:18080", True)):
+            with self.assertRaises(ControllerError):
+                A6Controller(url, "garage", "test-password", ssh_tunnel=enabled).check_config()
+
     async def test_website_auth_and_allowlist_before_any_hardware_call(self):
         board = Board()
         app = build_app(website=True)

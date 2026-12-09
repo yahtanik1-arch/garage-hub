@@ -32,7 +32,8 @@ async def handle(request):
 
 def add_routes(app: web.Application):
     app["a6_controller"] = A6Controller(os.getenv("A6_BASE_URL", "").strip(),
-        os.getenv("A6_USERNAME", "garage"), os.getenv("A6_PASSWORD", ""), local=APP_ENV == "local")
+        os.getenv("A6_USERNAME", "garage"), os.getenv("A6_PASSWORD", ""), local=APP_ENV == "local",
+        ssh_tunnel=os.getenv("A6_TRANSPORT", "") == "ssh")
     app.router.add_get("/api/admin/controller/config", handle)
     app.router.add_get("/api/admin/controller/status", handle)
     app.router.add_post("/api/admin/controller/{action}", handle)
