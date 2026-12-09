@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 import time
 import unittest
+from unittest.mock import patch
 from urllib.parse import urlencode
 from urllib.request import parse_http_list, parse_keqv_list
 
@@ -163,6 +164,40 @@ class ControllerTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(response.status, 200)
             response = await client.post("/api/admin/controller/lamp_on", headers=telegram_header(101))
             self.assertEqual(response.status, 200)
+
+    async def test_public_controls_disabled_by_default(self):
+        board = Board()
+        app = build_app(website=True)
+        app["a6_controller"] = controller(board)
+        with patch.dict(os.environ, {"A6_PUBLIC_CONTROLS": ""}):
+            async with TestClient(TestServer(app)) as client:
+                for path in ("config", "status"):
+                    response = await client.get("/api/public/controller/" + path)
+                    self.assertEqual(response.status, 403)
+                response = await client.post("/api/public/controller/unlock")
+                self.assertEqual(response.status, 403)
+        self.assertEqual(board.calls, [])
+
+    async def test_public_controls_explicitly_enabled_and_origin_checked(self):
+        board = Board()
+        app = build_app(website=True)
+        app["a6_controller"] = controller(board)
+        with patch.dict(os.environ, {"A6_PUBLIC_CONTROLS": "1"}):
+            async with TestClient(TestServer(app)) as client:
+                response = await client.get("/api/public/controller/config")
+                self.assertEqual(response.status, 200)
+                config = await response.json()
+                self.assertEqual(config["access_mode"], "public")
+                self.assertNotIn("test-password", json.dumps(config))
+                response = await client.post("/api/public/controller/lamp_on", headers={"Origin": "https://evil.invalid"})
+                self.assertEqual(response.status, 403)
+                self.assertEqual(board.calls, [])
+                response = await client.post("/api/public/controller/lamp_on")
+                self.assertEqual(response.status, 200)
+                self.assertEqual([x for x in board.calls if x[0] == "POST"], [("POST", "/switch/lamp/turn_on")])
+                response = await client.post("/api/public/controller/unlock")
+                self.assertEqual(response.status, 429)
+                self.assertFalse(any(path == "/button/unlock/press" for _, path in board.calls))
 
 
 if __name__ == "__main__":

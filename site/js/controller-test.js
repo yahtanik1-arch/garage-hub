@@ -14,8 +14,9 @@ function authorization() {
 }
 
 async function request(path, method = "GET") {
-  const response = await fetch(`/api/admin/controller/${path}`, {
-    method, headers: { Authorization: authorization() },
+  const auth = authorization();
+  const response = await fetch(`/api/${auth ? "admin" : "public"}/controller/${path}`, {
+    method, headers: auth ? { Authorization: auth } : {},
     cache: "no-store", redirect: "error", signal: AbortSignal.timeout(18000),
   });
   const result = await response.json();
@@ -46,6 +47,16 @@ function updateButtons() {
   dialog.querySelector("[data-controller-controls]").setAttribute("aria-busy", String(busy));
 }
 
+function showStates(result) {
+  for (const name of ["door_1", "door_2", "lamp"]) {
+    const node = dialog.querySelector(`[data-controller-value="${name}"]`);
+    node.textContent = name === "lamp" ? (result[name] ? "Включён" : "Выключен") : (result[name] ? "Открыта" : "Закрыта");
+    node.dataset.state = result[name] ? "on" : "off";
+  }
+  const time = new Date(result.observed_at).toLocaleTimeString("ru-RU", { timeZone: "Europe/Moscow" });
+  dialog.querySelector("[data-controller-time]").textContent = `Считано в ${time} МСК. Без автоматического обновления`;
+}
+
 async function act(action) {
   if (busy || !authorized) return;
   busy = true;
@@ -55,14 +66,18 @@ async function act(action) {
   try {
     const result = await request(action, action === "status" ? "GET" : "POST");
     if (action === "status") {
-      for (const name of ["door_1", "door_2", "lamp"]) {
-        const node = dialog.querySelector(`[data-controller-value="${name}"]`);
-        node.textContent = name === "lamp" ? (result[name] ? "Включён" : "Выключен") : (result[name] ? "Открыта" : "Закрыта");
-        node.dataset.state = result[name] ? "on" : "off";
-      }
-      const time = new Date(result.observed_at).toLocaleTimeString("ru-RU", { timeZone: "Europe/Moscow" });
-      dialog.querySelector("[data-controller-time]").textContent = `Считано в ${time} МСК. Без автоматического обновления`;
+      showStates(result);
       message("Получен свежий ответ платы. Герконы показывают положение дверей, а не запирание замка.", "success");
+    } else if (action === "lamp_on" || action === "lamp_off") {
+      message("Команда принята. Проверяем состояние реле света…");
+      try {
+        const states = await request("status");
+        showStates(states);
+        message(states.lamp ? "Реле света включено — состояние подтверждено платой." : "Реле света выключено — состояние подтверждено платой.", "success");
+      } catch {
+        clearStates();
+        message("Команда света принята, но считать текущее состояние не удалось. Нажмите «Проверить двери и свет».", "error");
+      }
     } else {
       message(action === "unlock"
         ? "Плата приняла команду. Импульс отключит сама плата примерно через секунду. Физическое открытие не подтверждено."
@@ -149,25 +164,23 @@ export async function openControllerTest() {
   updateButtons();
   const access = dialog.querySelector("[data-controller-access]");
   access.replaceChildren();
-  if (!authorization()) {
-    const text = document.createElement("p");
-    text.textContent = "Управление доступно только администраторам. Откройте панель через бота — Telegram подтвердит ваш доступ.";
-    const link = document.createElement("a");
-    link.className = "btn secondary";
-    link.href = `https://t.me/${BOT}?start=controller`;
-    link.textContent = "Войти через Telegram";
-    access.append(text, link);
-    message("После входа в бота нажмите «Тест ручек · KC868-A6».");
-    return;
-  }
   message("Проверяем доступ…");
   try {
     const config = await request("config");
     authorized = true;
-    access.textContent = `Доступ администратора подтверждён: ${config.user_name}`;
+    access.textContent = config.access_mode === "public"
+      ? "Тестовый доступ открыт посетителям сайта. Кнопки управляют реальным оборудованием."
+      : `Доступ администратора подтверждён: ${config.user_name}`;
     dialog.querySelector("[data-controller-address]").textContent = `Плата: ${config.address}`;
     message("Можно отправлять команды. Нажмите «Проверить двери и свет», чтобы проверить связь.");
   } catch (error) {
+    if (["unauthorized", "forbidden"].includes(error.code)) {
+      const link = document.createElement("a");
+      link.className = "btn secondary";
+      link.href = `https://t.me/${BOT}?start=controller`;
+      link.textContent = "Войти через Telegram";
+      access.append(link);
+    }
     message(error.message || "Не удалось проверить доступ.", "error");
   }
   updateButtons();

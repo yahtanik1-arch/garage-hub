@@ -22,11 +22,15 @@ PUBLIC_PREFIXES = ("/api/health", "/api/ready", "/api/photo/")
 # Каталог открыт без входа — для будущего сайта и поисковиков. Только чтение и только публичные поля
 # (serializers.garage_public без контактов владельца). Брони, «мои заявки» и админка — только со входом.
 PUBLIC_CATALOG = re.compile(r"^/api/garages(/\d+(/availability)?)?$")
+PUBLIC_CONTROLLER_GET = {"/api/public/controller/config", "/api/public/controller/status"}
+PUBLIC_CONTROLLER_POST = {"/api/public/controller/" + action for action in ("unlock", "lamp_on", "lamp_off")}
 
 
 def is_public(request: web.Request) -> bool:
     path = request.path
     return (path.startswith(PUBLIC_PREFIXES)
+            or (request.method == "GET" and path in PUBLIC_CONTROLLER_GET)
+            or (request.method == "POST" and path in PUBLIC_CONTROLLER_POST)
             or (request.method == "GET" and bool(PUBLIC_CATALOG.match(path)))
             or (request.method == "POST" and path in ("/api/public/bookings", "/api/public/my-bookings", "/api/public/cancel-booking"))
             or (request.method in ("GET", "POST") and path == "/api/public/demo-payment"))

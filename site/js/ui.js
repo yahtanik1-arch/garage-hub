@@ -3,7 +3,7 @@ import { html, $, $$ } from "./dom.js";
 import { hhmm, money, plural, TYPES_SHORT } from "./format.js";
 import { placeholderArt } from "./icons.js";
 import { DEMO } from "./data.js";
-import { mountControllerTest } from "./controller-test.js?v=20261208";
+import { mountControllerTest } from "./controller-test.js?v=20261209-public";
 
 export const BOT = "garazh_rent_bot";
 /* Заявка оформляется прямо на сайте, Telegram не требуется. */
