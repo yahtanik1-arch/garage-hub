@@ -22,6 +22,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from api.server import build_app
 from core.a6 import A6Controller, ControllerError
 from core.config import TOKEN
+from tools.a6_local import run as run_local
 
 CHALLENGE = 'Digest realm="garage-a6", nonce="bench-nonce", algorithm=MD5, qop="auth"'
 
@@ -67,6 +68,19 @@ def telegram_header(user_id):
 
 
 class ControllerTests(unittest.IsolatedAsyncioTestCase):
+    async def test_local_status_and_lamp_only(self):
+        board = Board()
+        device = controller(board)
+        with patch("builtins.print"):
+            await run_local(device, "status")
+            with self.assertRaises(ValueError):
+                await run_local(device, "unlock")
+            with self.assertRaises(SystemExit):
+                await run_local(device, "lamp_on")  # relay still reports off
+            await run_local(device, "lamp_off")
+        self.assertEqual([path for method, path in board.calls if method == "POST"],
+                         ["/switch/lamp/turn_on", "/switch/lamp/turn_off"])
+
     async def test_real_digest_exchange_and_boolean_states(self):
         board = Board()
         result = await controller(board).status()

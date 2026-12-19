@@ -1,0 +1,160 @@
+# KinCony KC868-A6 V1.3 / V1.3SP, ESP32-WROOM-32. See docs/A6_CONTROLLER.md.
+esphome:
+  name: garage-a6
+  friendly_name: Garage Controller
+  on_boot:
+    priority: -100
+    then:
+      - switch.turn_off: lock_relay
+      - switch.turn_off: lamp_relay
+      - delay: 1s
+      - lambda: 'id(boot_ready) = true;'
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+logger:
+  level: INFO
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  reboot_timeout: 0s
+  ap:
+    ssid: "Garage-A6-Setup"
+    password: !secret setup_password
+
+captive_portal:
+
+web_server:
+  port: 80
+  version: 2
+  local: true
+  include_internal: false
+  auth:
+    username: garage
+    password: !secret web_password
+    type: digest
+
+i2c:
+  id: bus_a
+  sda: GPIO4
+  scl:
+    number: GPIO15
+    ignore_strapping_warning: true
+  scan: true
+
+pcf8574:
+  - id: inputs
+    i2c_id: bus_a
+    address: 0x22
+  - id: outputs
+    i2c_id: bus_a
+    address: 0x24
+
+globals:
+  - id: boot_ready
+    type: bool
+    restore_value: false
+    initial_value: 'false'
+
+switch:
+  # Never expose a persistent ON control for the lock.
+  - platform: gpio
+    id: lock_relay
+    internal: true
+    pin:
+      pcf8574: outputs
+      number: 0
+      mode: OUTPUT
+      inverted: true
+    restore_mode: ALWAYS_OFF
+    on_turn_on:
+      - delay: 1s
+      - switch.turn_off: lock_relay
+
+  - platform: gpio
+    id: lamp_relay
+    name: lamp
+    pin:
+      pcf8574: outputs
+      number: 1
+      mode: OUTPUT
+      inverted: true
+    restore_mode: ALWAYS_OFF
+
+  # Initialize every unused output to its inactive level as well.
+  - platform: gpio
+    id: unused_relay_3
+    internal: true
+    pin: {pcf8574: outputs, number: 2, mode: OUTPUT, inverted: true}
+    restore_mode: ALWAYS_OFF
+  - platform: gpio
+    id: unused_relay_4
+    internal: true
+    pin: {pcf8574: outputs, number: 3, mode: OUTPUT, inverted: true}
+    restore_mode: ALWAYS_OFF
+  - platform: gpio
+    id: unused_relay_5
+    internal: true
+    pin: {pcf8574: outputs, number: 4, mode: OUTPUT, inverted: true}
+    restore_mode: ALWAYS_OFF
+  - platform: gpio
+    id: unused_relay_6
+    internal: true
+    pin: {pcf8574: outputs, number: 5, mode: OUTPUT, inverted: true}
+    restore_mode: ALWAYS_OFF
+
+binary_sensor:
+  # Assumes reed circuit CLOSED with magnet nearby / door closed.
+  # Raw LOW -> OFF/CLOSED, raw HIGH -> ON/OPEN (or broken sensor wire).
+  - platform: gpio
+    id: door_1
+    name: door_1
+    device_class: door
+    pin:
+      pcf8574: inputs
+      number: 0
+      mode: INPUT
+      inverted: false
+    filters:
+      - delayed_on: 50ms
+      - delayed_off: 50ms
+
+  - platform: gpio
+    id: door_2
+    name: door_2
+    device_class: door
+    pin:
+      pcf8574: inputs
+      number: 1
+      mode: INPUT
+      inverted: false
+    filters:
+      - delayed_on: 50ms
+      - delayed_off: 50ms
+    on_press:
+      - if:
+          condition:
+            lambda: 'return id(boot_ready);'
+          then:
+            - script.execute: lamp_timer
+
+script:
+  - id: lamp_timer
+    mode: restart
+    then:
+      - switch.turn_on: lamp_relay
+      - delay: 3min
+      - switch.turn_off: lamp_relay
+
+button:
+  - platform: template
+    id: unlock
+    name: unlock
+    on_press:
+      - switch.turn_on: lock_relay

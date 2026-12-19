@@ -113,7 +113,15 @@ CLI использует серверный ключ БД; это доступ �
 
 ## Настройка или повторный запуск бота
 
-На существующем сервере токен, прокси и webhook уже настроены, процессы запущены.
+На сервере бот переведён на long polling. Служба читает
+`/etc/garagehub/telegram-transport.env` после основного файла настроек. Пустые
+`TELEGRAM_WEBHOOK_URL` и `TELEGRAM_WEBHOOK_SECRET` отключают webhook.
+Для воспроизведения скопируйте `deploy/telegram-transport.env.example` по этому пути,
+а `deploy/90-telegram-polling-fallback.conf` в `/etc/systemd/system/garagehub-app.service.d/`.
+Дополнение для платы `deploy/20-a6-controller.conf` устанавливается в каталоги
+`garagehub-app.service.d/` и `garagehub-web.service.d/` после создания закрытого
+`/etc/garagehub/a6.env` по [инструкции A6](A6_CONTROLLER.md). После установки
+дополнений выполните `systemctl daemon-reload` и перезапустите затронутые службы.
 Инструкция ниже нужна для новой установки или замены реквизитов. Для назначения
 администратора человек отправляет `/id` работающему боту и сообщает полученное число
 владельцу проекта. Основной ID задаётся через `ADMIN_ID`; дополнительные администраторы

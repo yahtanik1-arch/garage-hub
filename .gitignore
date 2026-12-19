@@ -19,3 +19,10 @@ cache/
 # Редакторы
 .vscode/
 .idea/
+
+# ESPHome credentials, local build output and images with embedded credentials
+/firmware/**/secrets.y*ml
+/firmware/**/.esphome/
+/firmware/**/*.bin
+/firmware/**/*.elf
+garage-a6-package.zip
